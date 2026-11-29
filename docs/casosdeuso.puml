@@ -2,7 +2,7 @@
 
 ' ==============================
 ' GameList - Casos de Uso
-' Entrega 02
+' Entrega 03
 ' ==============================
 
 left to right direction
@@ -24,6 +24,12 @@ skinparam usecase {
     ArrowColor #60A5FA
 }
 
+skinparam usecase<<novo>> {
+    BackgroundColor #0E2238
+    BorderColor #7BD0FF
+    FontColor #FFFFFF
+}
+
 skinparam rectangle {
     BackgroundColor #0D141D
     BorderColor #263445
@@ -31,30 +37,58 @@ skinparam rectangle {
 }
 
 skinparam ArrowColor #60A5FA
+skinparam ArrowFontColor #94A3B8
 skinparam ArrowThickness 1.5
 
-title <color:#FFFFFF><size:20><b>GAME LIST</b></size></color>\n<color:#94A3B8>Diagrama de Casos de Uso — Entrega 02</color>
+title <color:#FFFFFF><size:20><b>GAME LIST</b></size></color>\n<color:#94A3B8>Diagrama de Casos de Uso — Entrega 03</color>
 
 actor "Usuário" as Usuario
+actor "IGDB\n(API externa)" as IGDB
+actor "Steam\n(API externa)" as Steam
 
 rectangle "GameList" {
-    usecase "Acessar boas-vindas" as UC01
-    usecase "Cadastrar-se" as UC02
-    usecase "Realizar login" as UC03
-    usecase "Visualizar início" as UC04
-    usecase "Adicionar jogo" as UC05
-    usecase "Visualizar detalhes\ndo jogo" as UC06
-    usecase "Editar jogo" as UC07
-    usecase "Visualizar biblioteca" as UC08
-    usecase "Descobrir jogos" as UC09
-    usecase "Visualizar perfil" as UC10
-    usecase "Visualizar configurações" as UC11
+
+    rectangle "Conta e sessão" {
+        usecase "Acessar boas-vindas" as UC01
+        usecase "Cadastrar-se" as UC02
+        usecase "Realizar login" as UC03
+        usecase "Renovar sessão\n(JWT + refresh token)" as UC04 <<novo>>
+        usecase "Acessar configurações\ne sair da conta" as UC05 <<novo>>
+    }
+
+    rectangle "Biblioteca" {
+        usecase "Visualizar início" as UC06
+        usecase "Visualizar biblioteca" as UC07
+        usecase "Adicionar jogo\nmanualmente" as UC08
+        usecase "Visualizar detalhes\ndo jogo" as UC09
+        usecase "Editar jogo" as UC10
+        usecase "Excluir jogo" as UC11
+        usecase "Avaliar jogo (nota)" as UC12
+        usecase "Alterar status" as UC13
+        usecase "Favoritar jogo" as UC14
+        usecase "Enviar capa do jogo\n(galeria do celular)" as UC15 <<novo>>
+    }
+
+    rectangle "Catálogo" {
+        usecase "Buscar jogos\nno catálogo" as UC16 <<novo>>
+        usecase "Adicionar jogo\ndo catálogo" as UC17 <<novo>>
+        usecase "Importar jogo\nda IGDB" as UC18 <<novo>>
+        usecase "Importar conquistas\nda Steam" as UC19 <<novo>>
+    }
+
+    rectangle "Conquistas e perfil" {
+        usecase "Listar conquistas\ndo jogo" as UC20 <<novo>>
+        usecase "Marcar / desmarcar\nconquista" as UC21 <<novo>>
+        usecase "Ver progresso\nde conquistas" as UC22 <<novo>>
+        usecase "Receber notificação\nde conquista" as UC23 <<novo>>
+        usecase "Visualizar perfil\ne nível" as UC24 <<novo>>
+    }
 }
 
+' Usuário
 Usuario --> UC01
 Usuario --> UC02
 Usuario --> UC03
-Usuario --> UC04
 Usuario --> UC05
 Usuario --> UC06
 Usuario --> UC07
@@ -62,22 +96,35 @@ Usuario --> UC08
 Usuario --> UC09
 Usuario --> UC10
 Usuario --> UC11
+Usuario --> UC12
+Usuario --> UC13
+Usuario --> UC14
+Usuario --> UC16
+Usuario --> UC17
+Usuario --> UC20
+Usuario --> UC21
+Usuario --> UC22
+Usuario --> UC24
 
-UC01 -[hidden]right- UC05
-UC05 -[hidden]right- UC09
-UC02 -[hidden]right- UC06
-UC06 -[hidden]right- UC10
-UC03 -[hidden]right- UC07
-UC07 -[hidden]right- UC11
-UC04 -[hidden]right- UC08
+' Relações entre casos de uso
+UC03 ..> UC04 : <<include>>
+UC15 ..> UC08 : <<extend>>
+UC15 ..> UC10 : <<extend>>
+UC17 ..> UC18 : <<include>>
+UC19 ..> UC18 : <<extend>>
+UC23 ..> UC21 : <<extend>>
+UC22 ..> UC20 : <<include>>
+UC24 ..> UC22 : <<include>>
 
-UC01 -[hidden]down- UC02
-UC02 -[hidden]down- UC03
-UC03 -[hidden]down- UC04
+' Sistemas externos
+UC16 --> IGDB
+UC18 --> IGDB
+UC19 --> Steam
 
 legend bottom
-    <color:#FFFFFF><b>GameList</b></color>
-    <color:#94A3B8>Programação para Dispositivos Móveis</color>
+    <color:#FFFFFF><b>GameList</b></color> — <color:#94A3B8>Programação para Dispositivos Móveis</color>
+    <color:#7BD0FF>Contorno azul-claro</color> <color:#94A3B8>= caso de uso novo da Entrega 03</color>
+    <color:#94A3B8><<include>> sempre acontece junto · <<extend>> pode acontecer junto</color>
 endlegend
 
 @enduml
