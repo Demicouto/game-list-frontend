@@ -10,6 +10,7 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.gamelist.app",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -34,7 +35,9 @@
       "expo-font",
       [
         "expo-secure-store",
-        { "configureAndroidBackup": true }
+        {
+          "configureAndroidBackup": true
+        }
       ],
       [
         "expo-image-picker",
@@ -46,9 +49,18 @@
       ],
       [
         "expo-notifications",
-        { "color": "#3B82F6" }
+        {
+          "color": "#3B82F6"
+        }
       ]
     ],
-    "scheme": "gamelist"
+    "scheme": "gamelist",
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "e307e24a-bfe2-4d05-b1ff-900011595d41"
+      }
+    },
+    "owner": "jucyara"
   }
 }
