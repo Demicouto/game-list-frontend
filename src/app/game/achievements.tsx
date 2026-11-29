@@ -7,7 +7,7 @@ import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, Text, View }
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { GameCover } from "../../components/GameCover";
 import { useGames } from "../../context/GamesContext";
-import { useAccountAchievements } from "../../hooks/useAccountAchievements";
+import { setCachedGameProgress, useAccountAchievements } from "../../hooks/useAccountAchievements";
 import { useLibraryGame } from "../../hooks/useLibraryGame";
 import { useSteamStatus } from "../../hooks/useSteamStatus";
 import { ApiError } from "../../services/api";
@@ -115,6 +115,16 @@ export default function AchievementsPage() {
       percent: items.length ? Math.round((done.length / items.length) * 100) : 0,
     };
   }, [items]);
+
+  // Mantém a memória do Perfil em dia com este jogo, sem refazer os pedidos dos outros jogos.
+  useEffect(() => {
+    if (!gameId || loading || error) return;
+    setCachedGameProgress(gameId, {
+      ...progress,
+      xp: items.filter(item => item.unlocked).reduce((sum, item) => sum + item.xp, 0),
+      totalXp: items.reduce((sum, item) => sum + item.xp, 0),
+    });
+  }, [gameId, loading, error, progress, items]);
 
   const visible = useMemo(() => items
     .filter(item => filter === "all" || (filter === "unlocked" ? item.unlocked : !item.unlocked))
