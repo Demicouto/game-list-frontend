@@ -12,6 +12,7 @@ type SelectFieldProps<T extends string | number> = {
   onChange: (value: T) => void;
   error?: string;
   disabled?: boolean;
+  accentColor?: string;
 };
 
 export function SelectField<T extends string | number>({
@@ -21,6 +22,7 @@ export function SelectField<T extends string | number>({
   onChange,
   error,
   disabled = false,
+  accentColor,
 }: SelectFieldProps<T>) {
   const [open, setOpen] = useState(false);
   const insets = useSafeAreaInsets();
@@ -28,21 +30,25 @@ export function SelectField<T extends string | number>({
 
   return (
     <View className="gap-1.5">
-      <Text className="text-xs text-[#ADB7C8]">{label}</Text>
+      <Text className={accentColor ? "px-0.5 text-[11px] font-semibold uppercase tracking-[0.55px] text-[#C1C6D5]" : "text-xs text-[#ADB7C8]"}>{label}</Text>
       <Pressable
         disabled={disabled}
         onPress={() => setOpen(true)}
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${selected?.label ?? "Selecione"}`}
         accessibilityState={{ expanded: open, disabled }}
-        className={`min-h-[50px] flex-row items-center rounded-xl border bg-[#131824] px-3.5 py-3 active:opacity-80 ${error ? "border-red-400" : "border-[#1E2536]"}`}
+        className={accentColor
+          ? "h-12 flex-row items-center gap-2 rounded-xl bg-[#1E2024] px-3.5 active:opacity-80"
+          : `min-h-[50px] flex-row items-center rounded-xl border bg-[#131824] px-3.5 py-3 active:opacity-80 ${error ? "border-red-400" : "border-[#1E2536]"}`}
       >
+        {accentColor ? <View className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: accentColor }} /> : null}
         <Text
-          className={`flex-1 text-sm ${selected ? "text-white" : "text-[#717B8D]"}`}
+          className={accentColor ? "flex-1 text-sm font-semibold" : `flex-1 text-sm ${selected ? "text-white" : "text-[#717B8D]"}`}
+          style={accentColor ? { color: accentColor } : undefined}
         >
           {selected?.label ?? "Selecione"}
         </Text>
-        <Ionicons name="chevron-down" size={16} color="#717B8D" />
+        <Ionicons name="chevron-down" size={16} color={accentColor ? "#C1C6D5" : "#717B8D"} />
       </Pressable>
       {error && (
         <Text accessibilityLiveRegion="polite" className="text-xs text-red-400">
