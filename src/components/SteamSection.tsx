@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import * as WebBrowser from 'expo-web-browser';
-import { Alert, Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { useGames } from '../context/GamesContext';
 import { useSteamStatus } from '../hooks/useSteamStatus';
 import { steamApi, steamFailureMessage } from '../services/steam-api';
 import { importedMessage, parseSteamReturn, steamErrorMessage } from '../utils/steam-messages';
+import { AppDialog } from './AppDialog';
 import { SteamIcon } from './SteamIcon';
 
 type Op = 'link' | 'sync' | 'unlink';
@@ -25,6 +26,7 @@ export function SteamSection() {
   const { reload } = useGames();
   const [op, setOp] = useState<Op | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [confirmingUnlink, setConfirmingUnlink] = useState(false);
   const pending = useRef(false);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -68,10 +70,7 @@ export function SteamSection() {
   const unlink = () => run('unlink', async () => { await steamApi.unlink(); return null; });
 
   function confirmUnlink() {
-    Alert.alert('Desvincular Steam', 'Seus jogos e conquistas já importados continuam no app.', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Desvincular', style: 'destructive', onPress: () => void unlink() },
-    ]);
+    setConfirmingUnlink(true);
   }
 
   const busy = op !== null;
@@ -128,6 +127,11 @@ export function SteamSection() {
         <Text accessibilityRole={notice.error ? 'alert' : undefined} accessibilityLiveRegion={notice.error ? undefined : 'polite'}
           className={`text-sm ${notice.error ? 'text-red-400' : 'text-[#A3A3A3]'}`}>{notice.text}</Text>
       ) : null}
+
+      <AppDialog visible={confirmingUnlink} title="Desvincular Steam"
+        message="Seus jogos e conquistas já importados continuam no app."
+        actions={[{ label: 'Desvincular', tone: 'danger', onPress: () => void unlink() }]}
+        onClose={() => setConfirmingUnlink(false)} />
     </View>
   );
 }
