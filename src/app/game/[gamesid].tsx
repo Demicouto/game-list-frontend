@@ -57,6 +57,16 @@ function GameDetail({ id }: { id: string }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const pending = useRef(false);
   const mounted = useRef(true);
+  // Nota otimista: as estrelas mudam na hora e o envio ao back acontece meio segundo depois do último toque.
+  // ratingDraft: null = sem alteração pendente (mostra a nota salva). 0 = sem nota.
+  const [ratingDraft, setRatingDraft] = useState<number | null>(null);
+  const ratingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ratingWanted = useRef<number | null>(null); // última nota escolhida
+  const ratingConfirmed = useRef<number>(0); // última nota confirmada pelo back
+  const ratingFlushing = useRef(false);
+  useEffect(() => () => { if (ratingTimer.current) clearTimeout(ratingTimer.current); }, []);
+  // Fora de um envio, a nota confirmada acompanha o que está salvo na biblioteca.
+  if (!ratingFlushing.current && ratingWanted.current === null) ratingConfirmed.current = record.game?.rating ?? 0;
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   // Recarrega as conquistas sempre que a tela volta ao foco (por exemplo, ao voltar das Conquistas).
   const [achievements, setAchievements] = useState<AchievementsSummary | null>(null);
@@ -86,6 +96,44 @@ function GameDetail({ id }: { id: string }) {
     <Text className="mt-2 text-center text-sm text-[#9CA3AF]">Este jogo não está disponível na sua biblioteca.</Text>
     <Pressable onPress={() => router.replace("/library")} accessibilityRole="button" className="mt-6 rounded-xl bg-blue-600 px-6 py-4"><Text className="font-bold text-white">Voltar à biblioteca</Text></Pressable>
   </SafeAreaView>;
+
+  const savedRating = game.rating ?? 0;
+  const shownRating = ratingDraft ?? savedRating;
+
+  // Envia até a última nota escolhida bater com a confirmada pelo back. Só um envio por vez.
+  async function flushRating() {
+    if (ratingFlushing.current) return; // o envio em andamento já vai pegar a nota mais nova ao terminar
+    ratingFlushing.current = true;
+    setError(null);
+    try {
+      while (mounted.current && ratingWanted.current !== null && ratingWanted.current !== ratingConfirmed.current) {
+        const value = ratingWanted.current;
+        await setRating(game!.id, value);
+        ratingConfirmed.current = value;
+      }
+    } catch (failure) {
+      ratingWanted.current = null; // volta para a nota salva
+      if (mounted.current) setError(failure instanceof ApiError ? failure.message : "Não foi possível salvar a nota. Tente novamente.");
+    } finally {
+      ratingFlushing.current = false;
+    }
+    // Terminou e não há toque novo esperando: as estrelas voltam a seguir a nota salva.
+    if (mounted.current && !ratingTimer.current) {
+      ratingWanted.current = null;
+      setRatingDraft(null);
+    }
+  }
+
+  function pickRating(star: number) {
+    const next = star === shownRating ? 0 : star; // tocar na estrela atual tira a nota
+    ratingWanted.current = next;
+    setRatingDraft(next);
+    if (ratingTimer.current) clearTimeout(ratingTimer.current);
+    ratingTimer.current = setTimeout(() => {
+      ratingTimer.current = null;
+      void flushRating();
+    }, 500);
+  }
 
   const statusKey = game.status ?? "none";
   const openAchievements = () => router.push({ pathname: "/game/achievements", params: { gameId: game.id } });
@@ -144,16 +192,17 @@ function GameDetail({ id }: { id: string }) {
                 <Text className="text-[11px] font-semibold uppercase tracking-[0.55px] text-[#C1C6D5]">Minha nota</Text>
                 <View className="mt-1 flex-row gap-1" accessibilityRole="radiogroup" accessibilityLabel="Minha nota">
                   {[1, 2, 3, 4, 5].map(star => (
-                    <Pressable key={star} disabled={busy} onPress={() => void run(() => setRating(game.id, star))} hitSlop={8}
-                      accessibilityRole="radio" accessibilityState={{ checked: game.rating === star, disabled: busy }} accessibilityLabel={`${star} de 5 estrelas`}
+                    <Pressable key={star} onPress={() => pickRating(star)} hitSlop={8}
+                      accessibilityRole="radio" accessibilityState={{ checked: shownRating === star }}
+                      accessibilityLabel={`${star} de 5 estrelas`} accessibilityHint={shownRating === star ? "Toque de novo para remover a nota" : undefined}
                       className="active:opacity-70">
-                      <Ionicons name={star <= (game.rating ?? 0) ? "star" : "star-outline"} size={17} color="#FFB95F" />
+                      <Ionicons name={star <= shownRating ? "star" : "star-outline"} size={17} color="#FFB95F" />
                     </Pressable>
                   ))}
                 </View>
               </View>
               <View className="flex-row items-baseline gap-0.5 rounded-lg bg-[#33353999] px-3 py-1.5">
-                <Text style={{ fontSize: 28, lineHeight: 34 }} className="font-extrabold tracking-[-0.7px] text-[#E2E2E8]">{game.rating ?? "—"}</Text>
+                <Text style={{ fontSize: 28, lineHeight: 34 }} className="font-extrabold tracking-[-0.7px] text-[#E2E2E8]">{shownRating > 0 ? shownRating : "—"}</Text>
                 <Text style={{ fontSize: 12, lineHeight: 16 }} className="font-semibold text-[#C1C6D5]">/5</Text>
               </View>
             </View>
