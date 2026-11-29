@@ -3,12 +3,13 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
-import { Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { GameCard } from "../../components/GameCard";
 import { GameCover } from "../../components/GameCover";
 import { GameStatusSheet } from "../../components/GameStatusSheet";
 import { GamesFeedback } from "../../components/GamesFeedback";
+import { AppDialog } from "../../components/AppDialog";
 import { BottomNav, BOTTOM_NAV_SPACE } from "../../components/BottomNav";
 import { useGames, type StatKey } from "../../context/GamesContext";
 import { useAuth } from "../../context/AuthContext";
@@ -26,6 +27,7 @@ export function HomeScreen() {
   const { user } = useAuth();
   const { games, stats, loading, error, warning, reload } = useGames();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [notificationsSoon, setNotificationsSoon] = useState(false);
   const featured = games.find(game => game.status === "playing") ?? games[0];
   return (
     <View className="flex-1 bg-[#111318]">
@@ -38,9 +40,13 @@ export function HomeScreen() {
               <Text className="mt-0.5 text-base text-[#9CA3AF]">Pronto para jogar hoje?</Text>
             </View>
             <View className="flex-row gap-2">
-              <Pressable onPress={() => Alert.alert("Notificações", "Em breve.")} accessibilityRole="button" accessibilityLabel="Notificações"
+              <Pressable onPress={() => setNotificationsSoon(true)} accessibilityRole="button" accessibilityLabel="Notificações"
                 className="h-11 w-11 items-center justify-center rounded-full border-2 border-[#243149] bg-[#181D28] active:opacity-80">
                 <Ionicons name="notifications-outline" size={20} color="#E5E7EB" accessible={false} />
+              </Pressable>
+              <Pressable onPress={() => router.push("/settings")} accessibilityRole="button" accessibilityLabel="Abrir configurações"
+                className="h-11 w-11 items-center justify-center rounded-full border-2 border-[#243149] bg-[#181D28] active:opacity-80">
+                <Ionicons name="settings-outline" size={20} color="#E5E7EB" accessible={false} />
               </Pressable>
             </View>
           </View>
@@ -84,6 +90,7 @@ export function HomeScreen() {
         </ScrollView>
       </SafeAreaView>
       <BottomNav active="home" />
+      <AppDialog visible={notificationsSoon} title="Notificações" message="Em breve." onClose={() => setNotificationsSoon(false)} />
       <GameStatusSheet gameId={selectedId} onClose={() => setSelectedId(null)} />
     </View>
   );
