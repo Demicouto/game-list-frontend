@@ -1,25 +1,23 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomNav, BOTTOM_NAV_SPACE } from '../../components/BottomNav';
 import { GameCover } from '../../components/GameCover';
 import { GamesFeedback } from '../../components/GamesFeedback';
-import { SteamSection } from '../../components/SteamSection';
 import { useAuth } from '../../context/AuthContext';
 import { useGames } from '../../context/GamesContext';
 import { useAccountAchievements } from '../../hooks/useAccountAchievements';
-import { ApiError } from '../../services/api';
 import { mostPlayedGenre } from '../../utils/most-played-genre';
 import { profileLevel } from '../../utils/profile-level';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
 const PLATFORM_COLORS = ['#3B82F6', '#22D3EE', '#818CF8', '#A78BFA', '#34D399', '#F472B6'];
-const FAVORITES_SHOWN = 3;
+const TOP_GAMES_SHOWN = 3;
 
 function gamesLabel(count: number) {
   return `${count} ${count === 1 ? 'jogo' : 'jogos'}`;
@@ -28,10 +26,7 @@ function gamesLabel(count: number) {
 export default function ProfilePage() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { user, logout } = useAuth();
-  const [busy, setBusy] = useState(false);
-  const [logoutError, setLogoutError] = useState<string | null>(null);
-  const pendingLogout = useRef(false);
+  const { user } = useAuth();
   const { games, stats, loading, error, warning, reload } = useGames();
   const achievements = useAccountAchievements(games);
   const pending = loading || !!error;
@@ -44,22 +39,12 @@ export default function ProfilePage() {
     for (const game of games) counts.set(game.platform, (counts.get(game.platform) ?? 0) + 1);
     return [...counts].sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count }));
   }, [games]);
-  const favorites = useMemo(() => games.filter(game => game.favorite), [games]);
-
-  async function handleLogout() {
-    if (pendingLogout.current) return;
-    pendingLogout.current = true; setBusy(true); setLogoutError(null);
-    try { await logout(); }
-    catch (error) { setLogoutError(error instanceof ApiError ? error.message : 'Não foi possível sair. Tente novamente.'); }
-    finally { pendingLogout.current = false; setBusy(false); }
-  }
-
-  function confirmLogout() {
-    Alert.alert('Sair da conta', 'Deseja sair da sua conta?', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Sair', style: 'destructive', onPress: () => void handleLogout() },
-    ]);
-  }
+  // Os 3 jogos com mais conquistas desbloqueadas (no empate, a maior porcentagem). Usa o progresso que já foi carregado.
+  const topGames = useMemo(() => games
+    .map(game => ({ game, progress: achievements.byGame[game.id] }))
+    .filter(item => item.progress && item.progress.unlocked > 0)
+    .sort((a, b) => b.progress!.unlocked - a.progress!.unlocked || b.progress!.percent - a.progress!.percent)
+    .slice(0, TOP_GAMES_SHOWN), [games, achievements.byGame]);
 
   const level = profileLevel(achievements.unlocked);
   const levelPercent = Math.round((level.current / level.needed) * 100);
@@ -91,6 +76,10 @@ export default function ProfilePage() {
                 <Text accessibilityRole="header" className="text-[32px] font-extrabold tracking-[-0.5px] text-white">Meu Perfil</Text>
                 <Text className="mt-1 text-sm text-[#94A3B8]">Sua jornada gamer em números.</Text>
               </View>
+              <Pressable onPress={() => router.push('/settings')} accessibilityRole="button" accessibilityLabel="Abrir configurações"
+                className="h-10 w-10 items-center justify-center rounded-full border border-[#1E2634] bg-[#151A23] active:opacity-80">
+                <Ionicons name="settings-outline" size={20} color="#E2E8F0" accessible={false} />
+              </Pressable>
             </View>
 
             {/* Cartão do jogador com o nível */}
@@ -192,59 +181,36 @@ export default function ProfilePage() {
               </View>
             </View>
 
-            <SteamSection />
-
-            {/* Favoritos em destaque */}
-            {!pending && favorites.length > 0 && (
+            {/* Jogos com mais conquistas */}
+            {!achievementsPending && topGames.length > 0 && (
               <View className="gap-3">
-                <View className="flex-row items-center justify-between">
-                  <Text accessibilityRole="header" className="text-lg font-bold text-white">Favoritos em Destaque</Text>
-                  <Pressable onPress={() => router.replace({ pathname: '/library', params: { filter: 'favorites' } })}
-                    accessibilityRole="link" hitSlop={8} className="flex-row items-center gap-0.5 active:opacity-70">
-                    <Text className="text-xs font-semibold text-[#3B82F6]">Ver todos ({favorites.length})</Text>
-                    <Ionicons name="chevron-forward" size={14} color="#3B82F6" />
-                  </Pressable>
-                </View>
+                <Text accessibilityRole="header" className="text-lg font-bold text-white">Mais conquistas</Text>
                 <View className="flex-row gap-2.5">
-                  {favorites.slice(0, FAVORITES_SHOWN).map(game => {
-                    const progress = achievements.byGame[game.id];
-                    const percent = progress && progress.total > 0 ? `${progress.percent}% conquistas` : null;
-                    return (
-                      <Pressable key={game.id} onPress={() => router.push({ pathname: '/game/[gamesid]', params: { gamesid: game.id } })}
-                        accessibilityRole="button" accessibilityLabel={`Abrir ${game.title}`}
-                        style={{ width: '31%' }} className="overflow-hidden rounded-xl border border-[#1E2634] bg-[#151A23] active:opacity-80">
-                        <View style={{ aspectRatio: 3 / 4 }} className="bg-[#1C2029]">
-                          <GameCover cover={game.cover} coverUrl={game.coverUrl} iconSize={28} />
-                          <View className="absolute left-1.5 top-1.5 rounded-md border border-[#3B82F64D] bg-[#172554E6] px-1.5 py-0.5">
-                            <Text className="text-[9px] font-bold text-[#93C5FD]">{game.platform}</Text>
-                          </View>
-                          {game.rating ? (
-                            <View className="absolute bottom-1.5 left-1.5 flex-row items-center gap-0.5 rounded-md bg-[#0E1218E6] px-1.5 py-0.5">
-                              <Ionicons name="star" size={9} color="#FBBF24" />
-                              <Text className="text-[10px] font-bold text-white">{game.rating}</Text>
-                            </View>
-                          ) : null}
+                  {topGames.map(({ game, progress }) => (
+                    <Pressable key={game.id} onPress={() => router.push({ pathname: '/game/[gamesid]', params: { gamesid: game.id } })}
+                      accessibilityRole="button" accessibilityLabel={`Abrir ${game.title}: ${progress!.unlocked} conquistas`}
+                      style={{ width: '31%' }} className="overflow-hidden rounded-xl border border-[#1E2634] bg-[#151A23] active:opacity-80">
+                      <View style={{ aspectRatio: 3 / 4 }} className="bg-[#1C2029]">
+                        <GameCover cover={game.cover} coverUrl={game.coverUrl} iconSize={28} />
+                        <View className="absolute left-1.5 top-1.5 rounded-md border border-[#3B82F64D] bg-[#172554E6] px-1.5 py-0.5">
+                          <Text className="text-[9px] font-bold text-[#93C5FD]">{game.platform}</Text>
                         </View>
-                        <View className="gap-0.5 p-2">
-                          <Text className="text-xs font-bold text-white" numberOfLines={1}>{game.title}</Text>
-                          <Text className="text-[10px] text-[#8E9BAE]" numberOfLines={1}>{percent ?? game.platform}</Text>
+                        <View className="absolute bottom-1.5 left-1.5 flex-row items-center gap-0.5 rounded-md bg-[#0E1218E6] px-1.5 py-0.5">
+                          <Ionicons name="trophy" size={9} color="#FBBF24" />
+                          <Text className="text-[10px] font-bold text-white">{progress!.unlocked}</Text>
                         </View>
-                      </Pressable>
-                    );
-                  })}
+                      </View>
+                      <View className="gap-0.5 p-2">
+                        <Text className="text-xs font-bold text-white" numberOfLines={1}>{game.title}</Text>
+                        <Text className="text-[10px] text-[#8E9BAE]" numberOfLines={1}>
+                          {progress!.unlocked} {progress!.unlocked === 1 ? 'conquista' : 'conquistas'} · {progress!.percent}%
+                        </Text>
+                      </View>
+                    </Pressable>
+                  ))}
                 </View>
               </View>
             )}
-
-            <View className="gap-3">
-              {logoutError ? <Text accessibilityRole="alert" className="text-center text-sm text-red-400">{logoutError}</Text> : null}
-              <Pressable onPress={confirmLogout} disabled={busy} accessibilityRole="button"
-                accessibilityLabel="Sair da conta" accessibilityState={{ disabled: busy, busy }}
-                className="flex-row items-center justify-center gap-2 rounded-2xl border border-[#EF44441A] bg-[#23171C] px-4 py-3.5 active:opacity-80">
-                <Ionicons name="log-out-outline" size={18} color="#EF4444" accessible={false} />
-                <Text className="text-base font-bold text-[#EF4444]">{busy ? 'Saindo…' : 'Sair da conta'}</Text>
-              </Pressable>
-            </View>
           </View>
         </ScrollView>
       </SafeAreaView>
