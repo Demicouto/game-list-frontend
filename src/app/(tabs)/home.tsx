@@ -42,10 +42,6 @@ export function HomeScreen() {
                 className="h-11 w-11 items-center justify-center rounded-full border-2 border-[#243149] bg-[#181D28] active:opacity-80">
                 <Ionicons name="notifications-outline" size={20} color="#E5E7EB" accessible={false} />
               </Pressable>
-              <Pressable onPress={() => router.push("/settings")} accessibilityRole="button" accessibilityLabel="Abrir configurações"
-                className="h-11 w-11 items-center justify-center rounded-full border-2 border-[#243149] bg-[#181D28] active:opacity-80">
-                <Ionicons name="settings-outline" size={20} color="#E5E7EB" accessible={false} />
-              </Pressable>
             </View>
           </View>
           {(loading || error || warning || games.length === 0) && <GamesFeedback loading={loading} error={error} warning={warning}

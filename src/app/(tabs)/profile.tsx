@@ -1,16 +1,18 @@
-import { useMemo } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomNav, BOTTOM_NAV_SPACE } from '../../components/BottomNav';
 import { GameCover } from '../../components/GameCover';
 import { GamesFeedback } from '../../components/GamesFeedback';
+import { SteamSection } from '../../components/SteamSection';
 import { useAuth } from '../../context/AuthContext';
 import { useGames } from '../../context/GamesContext';
 import { useAccountAchievements } from '../../hooks/useAccountAchievements';
+import { ApiError } from '../../services/api';
 import { mostPlayedGenre } from '../../utils/most-played-genre';
 import { profileLevel } from '../../utils/profile-level';
 
@@ -26,7 +28,10 @@ function gamesLabel(count: number) {
 export default function ProfilePage() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+  const pendingLogout = useRef(false);
   const { games, stats, loading, error, warning, reload } = useGames();
   const achievements = useAccountAchievements(games);
   const pending = loading || !!error;
@@ -40,6 +45,21 @@ export default function ProfilePage() {
     return [...counts].sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count }));
   }, [games]);
   const favorites = useMemo(() => games.filter(game => game.favorite), [games]);
+
+  async function handleLogout() {
+    if (pendingLogout.current) return;
+    pendingLogout.current = true; setBusy(true); setLogoutError(null);
+    try { await logout(); }
+    catch (error) { setLogoutError(error instanceof ApiError ? error.message : 'Não foi possível sair. Tente novamente.'); }
+    finally { pendingLogout.current = false; setBusy(false); }
+  }
+
+  function confirmLogout() {
+    Alert.alert('Sair da conta', 'Deseja sair da sua conta?', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Sair', style: 'destructive', onPress: () => void handleLogout() },
+    ]);
+  }
 
   const level = profileLevel(achievements.unlocked);
   const levelPercent = Math.round((level.current / level.needed) * 100);
@@ -71,10 +91,6 @@ export default function ProfilePage() {
                 <Text accessibilityRole="header" className="text-[32px] font-extrabold tracking-[-0.5px] text-white">Meu Perfil</Text>
                 <Text className="mt-1 text-sm text-[#94A3B8]">Sua jornada gamer em números.</Text>
               </View>
-              <Pressable onPress={() => router.push('/settings')} accessibilityRole="button" accessibilityLabel="Abrir configurações"
-                className="h-10 w-10 items-center justify-center rounded-full border border-[#1E2634] bg-[#151A23] active:opacity-80">
-                <Ionicons name="settings-outline" size={20} color="#E2E8F0" accessible={false} />
-              </Pressable>
             </View>
 
             {/* Cartão do jogador com o nível */}
@@ -176,6 +192,8 @@ export default function ProfilePage() {
               </View>
             </View>
 
+            <SteamSection />
+
             {/* Favoritos em destaque */}
             {!pending && favorites.length > 0 && (
               <View className="gap-3">
@@ -217,6 +235,16 @@ export default function ProfilePage() {
                 </View>
               </View>
             )}
+
+            <View className="gap-3">
+              {logoutError ? <Text accessibilityRole="alert" className="text-center text-sm text-red-400">{logoutError}</Text> : null}
+              <Pressable onPress={confirmLogout} disabled={busy} accessibilityRole="button"
+                accessibilityLabel="Sair da conta" accessibilityState={{ disabled: busy, busy }}
+                className="flex-row items-center justify-center gap-2 rounded-2xl border border-[#EF44441A] bg-[#23171C] px-4 py-3.5 active:opacity-80">
+                <Ionicons name="log-out-outline" size={18} color="#EF4444" accessible={false} />
+                <Text className="text-base font-bold text-[#EF4444]">{busy ? 'Saindo…' : 'Sair da conta'}</Text>
+              </Pressable>
+            </View>
           </View>
         </ScrollView>
       </SafeAreaView>
