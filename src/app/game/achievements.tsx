@@ -3,13 +3,19 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { GameCover } from "../../components/GameCover";
+import { useGames } from "../../context/GamesContext";
+import { useAccountAchievements } from "../../hooks/useAccountAchievements";
 import { useLibraryGame } from "../../hooks/useLibraryGame";
+import { useSteamStatus } from "../../hooks/useSteamStatus";
 import { ApiError } from "../../services/api";
 import { achievementsApi } from "../../services/achievements-api";
-import { notifyAchievementUnlocked } from "../../services/notifications";
+import { notifyLevelUp } from "../../services/notifications";
+import { steamApi, steamFailureMessage } from "../../services/steam-api";
+import { profileLevel } from "../../utils/profile-level";
+import { achievementsMessage } from "../../utils/steam-messages";
 import type { Achievement } from "../../types/achievement";
 import type { GameStatus } from "../../types/game";
 
@@ -48,9 +54,43 @@ export default function AchievementsPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [toggling, setToggling] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [confirmLock, setConfirmLock] = useState<Achievement | null>(null);
+  const [confirm, setConfirm] = useState<{ item: Achievement; action: "unlock" | "lock" } | null>(null);
+  const { games } = useGames();
+  const account = useAccountAchievements(games);
+  // Total de conquistas da conta; null até carregar (aí não dá para saber se subiu de nível).
+  const accountTotal = useRef<number | null>(null);
+  useEffect(() => { if (!account.loading) accountTotal.current = account.unlocked; }, [account.loading, account.unlocked]);
+
+  // Soma delta ao total da conta e avisa só se isso fez a conta subir de nível.
+  function addToAccountTotal(delta: number) {
+    const before = accountTotal.current;
+    if (before === null) return;
+    const after = Math.max(0, before + delta);
+    accountTotal.current = after;
+    if (profileLevel(after).level > profileLevel(before).level) void notifyLevelUp(profileLevel(after));
+  }
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const { status: steam } = useSteamStatus(Platform.OS !== "web");
+  const [syncing, setSyncing] = useState(false);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const syncPending = useRef(false);
+
+  // Sem timeout próprio: a primeira chamada pode levar até 60 s (servidor hibernando).
+  async function syncSteam() {
+    if (!gameId || syncPending.current) return;
+    syncPending.current = true; setSyncing(true); setSyncNotice(null); setActionError(null);
+    try {
+      const result = await steamApi.syncGame(gameId);
+      if (mounted.current) { setSyncNotice(achievementsMessage(result)); setAttempt(value => value + 1); }
+      addToAccountTotal(result.newlyUnlocked);
+    } catch (failure) {
+      if (mounted.current) setActionError(steamFailureMessage(failure, "Não foi possível sincronizar com a Steam. Tente novamente."));
+    } finally {
+      syncPending.current = false;
+      if (mounted.current) setSyncing(false);
+    }
+  }
 
   useEffect(() => {
     if (!gameId) return;
@@ -83,15 +123,16 @@ export default function AchievementsPage() {
   [items, filter]);
 
   const setUnlocked = useCallback(async (item: Achievement, unlocked: boolean) => {
-    if (!gameId || toggling) return;
+    if (!gameId || toggling || syncing) return;
     setToggling(item.id); setActionError(null);
     try {
       if (unlocked) {
         const saved = await achievementsApi.unlock(gameId, item.id);
         if (mounted.current) setItems(list => list.map(current => current.id === saved.id ? saved : current));
-        void notifyAchievementUnlocked(saved.title, game?.title);
+        addToAccountTotal(1);
       } else {
         await achievementsApi.lock(gameId, item.id);
+        addToAccountTotal(-1);
         if (mounted.current) setItems(list => list.map(current => current.id === item.id ? { ...current, unlocked: false, unlockedAt: null } : current));
       }
     } catch (failure) {
@@ -99,17 +140,16 @@ export default function AchievementsPage() {
     } finally {
       if (mounted.current) setToggling(null);
     }
-  }, [gameId, toggling, game?.title]);
+  }, [gameId, toggling, syncing]);
 
   function onPressItem(item: Achievement) {
-    if (!item.unlocked) { void setUnlocked(item, true); return; }
-    setConfirmLock(item);
+    setConfirm({ item, action: item.unlocked ? "lock" : "unlock" });
   }
 
-  function confirmUnlock() {
-    const item = confirmLock;
-    setConfirmLock(null);
-    if (item) void setUnlocked(item, false);
+  function confirmAction() {
+    const current = confirm;
+    setConfirm(null);
+    if (current) void setUnlocked(current.item, current.action === "unlock");
   }
 
   const filters: { key: Filter; label: string }[] = [
@@ -225,6 +265,18 @@ export default function AchievementsPage() {
               <Text accessibilityRole="alert" className="text-sm text-red-400">{record.error}</Text>
             ) : null}
 
+            {steam?.linked ? (
+              <View className="gap-2">
+                <Pressable onPress={() => void syncSteam()} disabled={syncing || !!toggling} accessibilityRole="button"
+                  accessibilityLabel={syncing ? "Sincronizando…" : "Sincronizar com a Steam"} accessibilityState={{ disabled: syncing || !!toggling, busy: syncing }}
+                  className={`flex-row items-center justify-center gap-2 rounded-2xl border border-[#1E293B] bg-[#141B25] px-4 py-3 active:opacity-80 ${syncing ? "opacity-60" : ""}`}>
+                  <Ionicons name="sync-outline" size={16} color="#CBD5E1" />
+                  <Text className="text-sm font-semibold text-[#CBD5E1]">{syncing ? "Sincronizando…" : "Sincronizar com a Steam"}</Text>
+                </Pressable>
+                {syncNotice ? <Text accessibilityLiveRegion="polite" className="text-center text-sm text-[#A3A3A3]">{syncNotice}</Text> : null}
+              </View>
+            ) : null}
+
             {!loading && !error && items.length > 0 && (
               <View className="gap-4 rounded-2xl border border-[#1E293B] bg-[#121722] p-4">
                 <View className="flex-row items-center justify-between">
@@ -267,17 +319,18 @@ export default function AchievementsPage() {
           </View>
         </ScrollView>
       </SafeAreaView>
-      <Modal visible={!!confirmLock} transparent animationType="fade" onRequestClose={() => setConfirmLock(null)}>
+      <Modal visible={!!confirm} transparent animationType="fade" onRequestClose={() => setConfirm(null)}>
         <View className="flex-1 justify-end bg-black/60">
-          <Pressable onPress={() => setConfirmLock(null)} accessibilityRole="button" accessibilityLabel="Cancelar"
+          <Pressable onPress={() => setConfirm(null)} accessibilityRole="button" accessibilityLabel="Cancelar"
             className="absolute bottom-0 left-0 right-0 top-0" />
           <View accessibilityViewIsModal className="gap-4 rounded-t-[28px] bg-[#171A22] p-5" style={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}>
-            <Text className="text-xl font-bold text-white">Desmarcar conquista?</Text>
-            <Text className="text-base text-[#9CA3AF]">"{confirmLock?.title}" volta a ficar bloqueada.</Text>
-            <Pressable onPress={confirmUnlock} accessibilityRole="button" accessibilityLabel="Confirmar desmarcar" className="items-center rounded-2xl bg-red-600 p-4 active:opacity-85">
-              <Text className="font-bold text-white">Desmarcar</Text>
+            <Text className="text-xl font-bold text-white">{confirm?.action === "unlock" ? "Marcar como concluída?" : "Desmarcar conquista?"}</Text>
+            <Text className="text-base text-[#9CA3AF]">{confirm?.action === "unlock" ? `"${confirm.item.title}"` : `"${confirm?.item.title}" volta a ficar bloqueada.`}</Text>
+            <Pressable onPress={confirmAction} accessibilityRole="button" accessibilityLabel={confirm?.action === "unlock" ? "Confirmar marcar" : "Confirmar desmarcar"}
+              className={`items-center rounded-2xl p-4 active:opacity-85 ${confirm?.action === "unlock" ? "bg-blue-600" : "bg-red-600"}`}>
+              <Text className="font-bold text-white">{confirm?.action === "unlock" ? "Marcar" : "Desmarcar"}</Text>
             </Pressable>
-            <Pressable onPress={() => setConfirmLock(null)} accessibilityRole="button" className="items-center p-4 active:opacity-70">
+            <Pressable onPress={() => setConfirm(null)} accessibilityRole="button" className="items-center p-4 active:opacity-70">
               <Text className="font-bold text-white">Cancelar</Text>
             </Pressable>
           </View>
