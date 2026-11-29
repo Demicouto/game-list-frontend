@@ -3,17 +3,17 @@ import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppDialog, type AppDialogAction } from '../../components/AppDialog';
+import { SteamSection } from '../../components/SteamSection';
 import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../services/api';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 type SettingItem = { key: string; label: string; icon: IconName; value?: string; onPress: () => void };
 
-function comingSoon(label: string) {
-  Alert.alert(label, 'Em breve.');
-}
+type Dialog = { title: string; message: string; actions?: AppDialogAction[] };
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -22,6 +22,9 @@ export default function SettingsPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pending = useRef(false);
+  // Janela escura com as cores do app (no lugar do Alert nativo branco).
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const comingSoon = (label: string) => setDialog({ title: label, message: 'Em breve.' });
 
   async function handleLogout() {
     if (pending.current) return;
@@ -32,10 +35,10 @@ export default function SettingsPage() {
   }
 
   function confirmLogout() {
-    Alert.alert('Sair da conta', 'Deseja sair da sua conta?', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Sair', style: 'destructive', onPress: () => void handleLogout() },
-    ]);
+    setDialog({
+      title: 'Sair da conta', message: 'Deseja sair da sua conta?',
+      actions: [{ label: 'Sair', tone: 'danger', onPress: () => void handleLogout() }],
+    });
   }
 
   const items: SettingItem[] = [
@@ -47,7 +50,7 @@ export default function SettingsPage() {
     { key: 'help', label: 'Ajuda e suporte', icon: 'help-circle-outline', onPress: () => comingSoon('Ajuda e suporte') },
     {
       key: 'about', label: 'Sobre o app', icon: 'information-circle-outline',
-      onPress: () => Alert.alert('GameList', `Versão ${Constants.expoConfig?.version ?? '1.0.0'}\nProjeto acadêmico.`),
+      onPress: () => setDialog({ title: 'GameList', message: `Versão ${Constants.expoConfig?.version ?? '1.0.0'}\nProjeto acadêmico.` }),
     },
   ];
 
@@ -85,6 +88,7 @@ export default function SettingsPage() {
             </View>
 
             <View className="gap-3">
+              <SteamSection />
               {error ? <Text accessibilityRole="alert" className="text-center text-sm text-red-400">{error}</Text> : null}
               <Pressable onPress={confirmLogout} disabled={busy} accessibilityRole="button"
                 accessibilityLabel="Sair da conta" accessibilityState={{ disabled: busy, busy }}
@@ -96,6 +100,8 @@ export default function SettingsPage() {
           </View>
         </ScrollView>
       </SafeAreaView>
+      <AppDialog visible={!!dialog} title={dialog?.title ?? ''} message={dialog?.message}
+        actions={dialog?.actions} onClose={() => setDialog(null)} />
     </View>
   );
 }

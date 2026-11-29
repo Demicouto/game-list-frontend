@@ -17,7 +17,7 @@ import { profileLevel } from '../../utils/profile-level';
 type IconName = keyof typeof Ionicons.glyphMap;
 
 const PLATFORM_COLORS = ['#3B82F6', '#22D3EE', '#818CF8', '#A78BFA', '#34D399', '#F472B6'];
-const FAVORITES_SHOWN = 3;
+const TOP_GAMES_SHOWN = 3;
 
 function gamesLabel(count: number) {
   return `${count} ${count === 1 ? 'jogo' : 'jogos'}`;
@@ -39,7 +39,12 @@ export default function ProfilePage() {
     for (const game of games) counts.set(game.platform, (counts.get(game.platform) ?? 0) + 1);
     return [...counts].sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count }));
   }, [games]);
-  const favorites = useMemo(() => games.filter(game => game.favorite), [games]);
+  // Os 3 jogos com mais conquistas desbloqueadas (no empate, a maior porcentagem). Usa o progresso que já foi carregado.
+  const topGames = useMemo(() => games
+    .map(game => ({ game, progress: achievements.byGame[game.id] }))
+    .filter(item => item.progress && item.progress.unlocked > 0)
+    .sort((a, b) => b.progress!.unlocked - a.progress!.unlocked || b.progress!.percent - a.progress!.percent)
+    .slice(0, TOP_GAMES_SHOWN), [games, achievements.byGame]);
 
   const level = profileLevel(achievements.unlocked);
   const levelPercent = Math.round((level.current / level.needed) * 100);
@@ -176,44 +181,33 @@ export default function ProfilePage() {
               </View>
             </View>
 
-            {/* Favoritos em destaque */}
-            {!pending && favorites.length > 0 && (
+            {/* Jogos com mais conquistas */}
+            {!achievementsPending && topGames.length > 0 && (
               <View className="gap-3">
-                <View className="flex-row items-center justify-between">
-                  <Text accessibilityRole="header" className="text-lg font-bold text-white">Favoritos em Destaque</Text>
-                  <Pressable onPress={() => router.replace({ pathname: '/library', params: { filter: 'favorites' } })}
-                    accessibilityRole="link" hitSlop={8} className="flex-row items-center gap-0.5 active:opacity-70">
-                    <Text className="text-xs font-semibold text-[#3B82F6]">Ver todos ({favorites.length})</Text>
-                    <Ionicons name="chevron-forward" size={14} color="#3B82F6" />
-                  </Pressable>
-                </View>
+                <Text accessibilityRole="header" className="text-lg font-bold text-white">Mais conquistas</Text>
                 <View className="flex-row gap-2.5">
-                  {favorites.slice(0, FAVORITES_SHOWN).map(game => {
-                    const progress = achievements.byGame[game.id];
-                    const percent = progress && progress.total > 0 ? `${progress.percent}% conquistas` : null;
-                    return (
-                      <Pressable key={game.id} onPress={() => router.push({ pathname: '/game/[gamesid]', params: { gamesid: game.id } })}
-                        accessibilityRole="button" accessibilityLabel={`Abrir ${game.title}`}
-                        style={{ width: '31%' }} className="overflow-hidden rounded-xl border border-[#1E2634] bg-[#151A23] active:opacity-80">
-                        <View style={{ aspectRatio: 3 / 4 }} className="bg-[#1C2029]">
-                          <GameCover cover={game.cover} coverUrl={game.coverUrl} iconSize={28} />
-                          <View className="absolute left-1.5 top-1.5 rounded-md border border-[#3B82F64D] bg-[#172554E6] px-1.5 py-0.5">
-                            <Text className="text-[9px] font-bold text-[#93C5FD]">{game.platform}</Text>
-                          </View>
-                          {game.rating ? (
-                            <View className="absolute bottom-1.5 left-1.5 flex-row items-center gap-0.5 rounded-md bg-[#0E1218E6] px-1.5 py-0.5">
-                              <Ionicons name="star" size={9} color="#FBBF24" />
-                              <Text className="text-[10px] font-bold text-white">{game.rating}</Text>
-                            </View>
-                          ) : null}
+                  {topGames.map(({ game, progress }) => (
+                    <Pressable key={game.id} onPress={() => router.push({ pathname: '/game/[gamesid]', params: { gamesid: game.id } })}
+                      accessibilityRole="button" accessibilityLabel={`Abrir ${game.title}: ${progress!.unlocked} conquistas`}
+                      style={{ width: '31%' }} className="overflow-hidden rounded-xl border border-[#1E2634] bg-[#151A23] active:opacity-80">
+                      <View style={{ aspectRatio: 3 / 4 }} className="bg-[#1C2029]">
+                        <GameCover cover={game.cover} coverUrl={game.coverUrl} iconSize={28} />
+                        <View className="absolute left-1.5 top-1.5 rounded-md border border-[#3B82F64D] bg-[#172554E6] px-1.5 py-0.5">
+                          <Text className="text-[9px] font-bold text-[#93C5FD]">{game.platform}</Text>
                         </View>
-                        <View className="gap-0.5 p-2">
-                          <Text className="text-xs font-bold text-white" numberOfLines={1}>{game.title}</Text>
-                          <Text className="text-[10px] text-[#8E9BAE]" numberOfLines={1}>{percent ?? game.platform}</Text>
+                        <View className="absolute bottom-1.5 left-1.5 flex-row items-center gap-0.5 rounded-md bg-[#0E1218E6] px-1.5 py-0.5">
+                          <Ionicons name="trophy" size={9} color="#FBBF24" />
+                          <Text className="text-[10px] font-bold text-white">{progress!.unlocked}</Text>
                         </View>
-                      </Pressable>
-                    );
-                  })}
+                      </View>
+                      <View className="gap-0.5 p-2">
+                        <Text className="text-xs font-bold text-white" numberOfLines={1}>{game.title}</Text>
+                        <Text className="text-[10px] text-[#8E9BAE]" numberOfLines={1}>
+                          {progress!.unlocked} {progress!.unlocked === 1 ? 'conquista' : 'conquistas'} · {progress!.percent}%
+                        </Text>
+                      </View>
+                    </Pressable>
+                  ))}
                 </View>
               </View>
             )}
