@@ -73,15 +73,20 @@ rectangle "GameList" {
         usecase "Buscar jogos\nno catálogo" as UC16 <<novo>>
         usecase "Adicionar jogo\ndo catálogo" as UC17 <<novo>>
         usecase "Importar jogo\nda IGDB" as UC18 <<novo>>
-        usecase "Importar conquistas\nda Steam" as UC19 <<novo>>
+    }
+
+    rectangle "Steam" {
+        usecase "Vincular conta\nSteam" as UC19 <<novo>>
+        usecase "Sincronizar biblioteca\nda Steam" as UC20 <<novo>>
+        usecase "Importar conquistas\nda Steam" as UC21 <<novo>>
     }
 
     rectangle "Conquistas e perfil" {
-        usecase "Listar conquistas\ndo jogo" as UC20 <<novo>>
-        usecase "Marcar / desmarcar\nconquista" as UC21 <<novo>>
-        usecase "Ver progresso\nde conquistas" as UC22 <<novo>>
-        usecase "Receber notificação\nde conquista" as UC23 <<novo>>
-        usecase "Visualizar perfil\ne nível" as UC24 <<novo>>
+        usecase "Listar conquistas\ndo jogo" as UC22 <<novo>>
+        usecase "Marcar / desmarcar\nconquista" as UC23 <<novo>>
+        usecase "Ver progresso\nde conquistas" as UC24 <<novo>>
+        usecase "Receber notificação\nde subida de nível" as UC25 <<novo>>
+        usecase "Visualizar perfil\ne nível" as UC26 <<novo>>
     }
 }
 
@@ -101,25 +106,30 @@ Usuario --> UC13
 Usuario --> UC14
 Usuario --> UC16
 Usuario --> UC17
+Usuario --> UC19
 Usuario --> UC20
-Usuario --> UC21
 Usuario --> UC22
+Usuario --> UC23
 Usuario --> UC24
+Usuario --> UC26
 
 ' Relações entre casos de uso
 UC03 ..> UC04 : <<include>>
 UC15 ..> UC08 : <<extend>>
 UC15 ..> UC10 : <<extend>>
 UC17 ..> UC18 : <<include>>
-UC19 ..> UC18 : <<extend>>
-UC23 ..> UC21 : <<extend>>
-UC22 ..> UC20 : <<include>>
+UC20 ..> UC19 : <<include>>
+UC21 ..> UC22 : <<extend>>
+UC25 ..> UC23 : <<extend>>
 UC24 ..> UC22 : <<include>>
+UC26 ..> UC24 : <<include>>
 
 ' Sistemas externos
 UC16 --> IGDB
 UC18 --> IGDB
 UC19 --> Steam
+UC20 --> Steam
+UC21 --> Steam
 
 legend bottom
     <color:#FFFFFF><b>GameList</b></color> — <color:#94A3B8>Programação para Dispositivos Móveis</color>
