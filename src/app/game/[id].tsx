@@ -42,9 +42,9 @@ function summarize(items: Achievement[]): AchievementsSummary {
 }
 
 export default function GamePage() {
-  const { gamesid } = useLocalSearchParams<{ gamesid: string }>();
+  const { id } = useLocalSearchParams<{ id: string }>();
   const { revision } = useGames();
-  return <GameDetail key={`${revision}:${gamesid}`} id={gamesid} />;
+  return <GameDetail key={`${revision}:${id}`} id={id} />;
 }
 
 function GameDetail({ id }: { id: string }) {

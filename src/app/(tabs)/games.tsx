@@ -75,8 +75,8 @@ export function GamesScreen() {
               width={cardWidth}
               onPress={() =>
                 router.push({
-                  pathname: "/game/[gamesid]",
-                  params: { gamesid: item.id },
+                  pathname: "/game/[id]",
+                  params: { id: item.id },
                 })
               }
               onBadgePress={() => setSelectedId(item.id)}
