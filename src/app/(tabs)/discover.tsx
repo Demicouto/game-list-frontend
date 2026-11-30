@@ -272,7 +272,7 @@ export default function SearchPage() {
           </View>
         </ScrollView>
       </SafeAreaView>
-      <BottomNav active="search" />
+      <BottomNav active="discover" />
     </View>
   );
 }

@@ -187,7 +187,7 @@ export default function ProfilePage() {
                 <Text accessibilityRole="header" className="text-lg font-bold text-white">Mais conquistas</Text>
                 <View className="flex-row gap-2.5">
                   {topGames.map(({ game, progress }) => (
-                    <Pressable key={game.id} onPress={() => router.push({ pathname: '/game/[gamesid]', params: { gamesid: game.id } })}
+                    <Pressable key={game.id} onPress={() => router.push({ pathname: '/game/[id]', params: { id: game.id } })}
                       accessibilityRole="button" accessibilityLabel={`Abrir ${game.title}: ${progress!.unlocked} conquistas`}
                       style={{ width: '31%' }} className="overflow-hidden rounded-xl border border-[#1E2634] bg-[#151A23] active:opacity-80">
                       <View style={{ aspectRatio: 3 / 4 }} className="bg-[#1C2029]">

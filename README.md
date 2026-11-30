@@ -97,11 +97,11 @@ Permissões declaradas no Android (`app.json`): `CAMERA`, `READ_MEDIA_IMAGES` e 
 | Início | `src/app/(tabs)/home.tsx` |
 | Biblioteca | `src/app/(tabs)/library.tsx` |
 | Meus jogos | `src/app/(tabs)/games.tsx` |
-| Descobrir | `src/app/(tabs)/search.tsx` |
+| Descobrir | `src/app/(tabs)/discover.tsx` |
 | Meu Perfil | `src/app/(tabs)/profile.tsx` |
 | Configurações | `src/app/(tabs)/settings.tsx` |
 | Adicionar e editar jogo | `src/app/game/add.tsx` |
-| Detalhes do jogo | `src/app/game/[gamesid].tsx` |
+| Detalhes do jogo | `src/app/game/[id].tsx` |
 | Conquistas do jogo | `src/app/game/achievements.tsx` |
 
 A navegação principal usa uma barra de abas no rodapé (Início, Biblioteca, Descobrir e Perfil), com o botão central **+** para adicionar um jogo. As Configurações abrem pela engrenagem no Início e no Perfil.
@@ -225,7 +225,7 @@ Casos de uso da terceira entrega (os marcados com ✨ são novos):
 25. ✨ Receber notificação de subida de nível.
 26. ✨ Visualizar perfil e nível.
 
-O [diagrama de casos de uso em PlantUML](docs/casosdeuso.puml) representa esse escopo. O diagrama de classes do back-end está no [repositório do back-end](https://github.com/JucyaraFerreira/game-list-backend).
+O [diagrama de casos de uso em PlantUML](docs/casos-de-uso.puml) representa esse escopo. O diagrama de classes do back-end está no [repositório do back-end](https://github.com/JucyaraFerreira/game-list-backend).
 
 ##  Desenvolvedores
 

@@ -3,7 +3,7 @@ import { useRouter, type Href } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-export type BottomNavTab = "home" | "library" | "search" | "profile";
+export type BottomNavTab = "home" | "library" | "discover" | "profile";
 
 type IconName = keyof typeof Ionicons.glyphMap;
 type TabItem = { key: BottomNavTab; label: string; href: Href; icon: IconName; activeIcon: IconName };
@@ -16,7 +16,7 @@ const LEFT_TABS: TabItem[] = [
   { key: "library", label: "Biblioteca", href: "/library", icon: "library-outline", activeIcon: "library" },
 ];
 const RIGHT_TABS: TabItem[] = [
-  { key: "search", label: "Descobrir", href: "/search", icon: "compass-outline", activeIcon: "compass" },
+  { key: "discover", label: "Descobrir", href: "/discover", icon: "compass-outline", activeIcon: "compass" },
   { key: "profile", label: "Perfil", href: "/profile", icon: "person-circle-outline", activeIcon: "person-circle" },
 ];
 

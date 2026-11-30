@@ -8,7 +8,7 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 
-const HERO_IMAGE = require("../../assets/welcomepage.svg");
+const HERO_IMAGE = require("../../assets/images/welcome-page.svg");
 
 type WelcomeScreenProps = {
   onLoginPress?: () => void;
